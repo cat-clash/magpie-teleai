@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 — 2026-12-01
+
+**合并成一张卡**：一个 provider（`teleai`）= 两条线 10 个模型。
+
+- 插件层合并：入口只导出 `TeleAIPlugin` 一个工厂，`teleagent-web` provider 取消；
+  它的 loader、登录方式、积分/签到全部并进 `teleai`。GUI 因此只有一张
+  「天翼AI 双区（开放平台 + 网页版）」卡（magpie 本身没有合卡配置项，只能这样合）。
+- 分流：模型名 `chat-*` → 网页版（HMAC 签名），其余 → 开放平台；`/v1/models` 返回两表并集。
+- 三个登录方式同挂一张卡：开放平台 Key / 浏览器登录 / 粘贴 operationToken。
+- 网页 token 本地 store 兜底：宿主选中的账号是 API Key 时，`chat-*` 仍能取到 token。
+- 用量聚合：两条线的窗口合并展示（`开放平台 · …` / `网页版 · …`）。
+- 修复：静态模型表键改用上游真实小写 id（`telechat3-438b-a24b` 等）+ 补 `xing-vl2.0`；
+  新增 `canonicalModelId()` 把 console 展示名归一到真实 id。
+- 测试 85/85 全绿（新增：单导出、单 slot 10 模型、分流判据、内部工厂仍可单跑）。
+
 ## 0.1.0 — 2026-12-01
 
 首个发布版。

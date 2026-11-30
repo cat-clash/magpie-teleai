@@ -23,8 +23,8 @@ const check = (ok, message) => {
 const mod = await import(pathToFileURL(join(ROOT, "index.mjs")).href);
 const functions = Object.keys(mod).filter((k) => typeof mod[k] === "function");
 check(
-  functions.sort().join(",") === "TeleAIPlugin,TeleAgentWebPlugin",
-  `入口只导出 TeleAIPlugin + TeleAgentWebPlugin（实际：${functions.join(",")}）`,
+  functions.length === 1 && functions[0] === "TeleAIPlugin",
+  `入口只导出 TeleAIPlugin（合并成一个 provider = 一张卡；实际：${functions.join(",")}）`,
 );
 check(typeof mod._internal === "object", "_internal 是对象（不是函数）");
 
@@ -43,7 +43,7 @@ for (const f of pkg.files || []) {
 const entry = JSON.parse(readFileSync(join(ROOT, "registry-entry.json"), "utf8"));
 check(typeof entry.summary?.zh === "string" && entry.summary.zh.length > 10, "registry summary.zh 存在");
 check(typeof entry.summary?.en === "string" && entry.summary.en.length > 10, "registry summary.en 存在");
-check(Array.isArray(entry.providers) && entry.providers.includes("teleai") && entry.providers.includes("teleagent-web"), "registry providers 双 provider");
+check(Array.isArray(entry.providers) && entry.providers.includes("teleai") && entry.providers.length === 1, "registry providers 只剩一个 provider（合并后）");
 
 // 4) 必备文档
 for (const f of ["README.md", "LICENSE", "CHANGELOG.md"]) {

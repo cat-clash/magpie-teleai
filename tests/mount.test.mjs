@@ -1,40 +1,47 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { TeleAIPlugin, TeleAgentWebPlugin, _internal } from "../index.mjs";
+import { TeleAIPlugin, _internal } from "../index.mjs";
 import { PROVIDER } from "../src/config.mjs";
 const WEB_PROVIDER = _internal.WEB_PROVIDER;
 
-test("入口只导出两个工厂 + 非函数 _internal（导出函数都会被宿主当插件实例）", async () => {
+test("入口只导出 1 个工厂 + 非函数 _internal（一张卡 = 一个 provider）", async () => {
   const mod = await import("../index.mjs");
   const functions = Object.keys(mod).filter((k) => typeof mod[k] === "function");
-  assert.deepEqual(functions.sort(), ["TeleAIPlugin", "TeleAgentWebPlugin"]);
+  assert.deepEqual(functions, ["TeleAIPlugin"], "合并后只暴露一个插件实例，否则 GUI 会长出第二张卡");
   assert.ok(typeof _internal === "object");
 });
 
-test("teleai 插件实例形状：config/auth/provider/diagnostics", async () => {
+test("合并插件：一个 provider、两套登录方式、10 个模型", async () => {
   const plugin = await TeleAIPlugin({}, {});
-  assert.equal(typeof plugin.config, "function");
   assert.equal(plugin.auth.provider, PROVIDER);
-  assert.ok(Array.isArray(plugin.auth.methods) && plugin.auth.methods.length >= 1);
-  assert.equal(plugin.auth.methods[0].type, "api");
-  assert.equal(typeof plugin.auth.loader, "function");
-  assert.equal(typeof plugin.auth.usage, "function");
   assert.equal(plugin.provider.id, PROVIDER);
-  assert.equal(typeof plugin.provider.models, "function");
-  assert.equal(typeof plugin.diagnostics.snapshot, "function");
+  const types = plugin.auth.methods.map((m) => m.type).sort();
+  assert.deepEqual(types, ["api", "api", "oauth"], "开放平台 Key + 粘贴 token + 浏览器登录");
+  const cfg = { provider: {} };
+  await plugin.config(cfg);
+  const models = Object.keys(cfg.provider[PROVIDER].models);
+  assert.equal(models.length, 10, `应为 5 开放平台 + 5 网页版：${models.join(",")}`);
+  assert.ok(models.includes("xing-vl2.0") && models.includes("chat-nano"));
+  assert.equal(cfg.provider[PROVIDER].name, _internal.UNIFIED_NAME);
+  assert.equal(cfg.provider[WEB_PROVIDER], undefined, "不许再冒出第二个 provider");
 });
 
-test("teleagent-web 插件实例形状：config/auth/provider/checkin/diagnostics", async () => {
-  const plugin = await TeleAgentWebPlugin({}, {});
-  assert.equal(typeof plugin.config, "function");
-  assert.equal(plugin.auth.provider, WEB_PROVIDER);
-  assert.equal(plugin.auth.methods.length, 2, "浏览器登录 + 粘贴 token");
-  assert.equal(typeof plugin.auth.refresh, "function");
-  assert.equal(typeof plugin.auth.checkin, "function");
-  assert.equal(typeof plugin.auth.loader, "function");
-  assert.equal(plugin.provider.id, WEB_PROVIDER);
-  assert.equal(typeof plugin.provider.models, "function");
+test("模型分流判据：chat-* 走网页版，其余走开放平台", () => {
+  assert.equal(_internal.isWebModel("chat-flash"), true);
+  assert.equal(_internal.isWebModel("chat-nano"), true);
+  assert.equal(_internal.isWebModel("xing4.1-preview"), false);
+  assert.equal(_internal.isWebModel("telechat3-438b-a24b"), false);
+  assert.equal(_internal.isWebModel(""), false);
+});
+
+test("内部工厂仍可单独实例化（测试与回退用）", async () => {
+  const web = await _internal.makeWebPlugin({});
+  assert.equal(web.auth.provider, WEB_PROVIDER);
+  assert.equal(web.auth.methods.length, 2);
+  assert.equal(typeof web.auth.checkin, "function");
+  const key = await _internal.makeKeyPlugin({});
+  assert.equal(key.auth.provider, PROVIDER);
 });
 
 test("config 钩子：只补缺，不重置用户改过的字段", async () => {
@@ -63,7 +70,7 @@ test("模型 id 归一：console 展示名 → 上游真实小写 id", async () 
 });
 
 test("config 钩子：全新 provider 时全量给齐", async () => {
-  const plugin = await TeleAgentWebPlugin({}, {});
+  const plugin = await _internal.makeWebPlugin({});
   const cfg = { provider: {} };
   await plugin.config(cfg);
   const slot = cfg.provider[WEB_PROVIDER];

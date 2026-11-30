@@ -1,9 +1,9 @@
 {
   "name": "magpie-teleai",
   "summary": {
-    "zh": "天翼AI 开放平台（API Key）与 TeleAgent 网页登录态（签名反代）双 provider 的 magpie 插件：三道出站闸防限流（并发/每分钟/每分钟 token）、429/5xx 退避重试、账号级熔断、模型健康快照、两步 HMAC 签名、积分门户与每日签到。",
-    "en": "Two-provider magpie plugin for China Telecom TeleAI: open-platform API keys (teleai) and TeleAgent web sessions (teleagent-web). Built-in pacing gates, retry chain with backoff, per-account circuit breaker, model health, two-step HMAC signing, points portal and daily check-in."
+    "zh": "天翼AI 双区：一张卡、一个 provider、两条线 —— 开放平台 API Key（api-maas）与 TeleAgent 网页登录态（agent，签名反代）共 10 个模型，按模型名自动分流。自带三道出站闸防限流（并发/每分钟/每分钟 token）、429/5xx 退避重试、账号级熔断、模型健康快照、两步 HMAC 签名、积分门户与每日签到。",
+    "en": "TeleAI dual-channel in one provider: open-platform API keys (api-maas) plus TeleAgent web sessions (agent, signed reverse proxy), 10 models routed by model name. Built-in pacing gates, retry chain with backoff, per-account circuit breaker, model health, two-step HMAC signing, points portal and daily check-in."
   },
-  "providers": ["teleai", "teleagent-web"],
+  "providers": ["teleai"],
   "icon": ""
 }

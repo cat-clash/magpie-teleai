@@ -1,23 +1,27 @@
 # magpie-teleai
 
-天翼AI / TeleAI 的 magpie 插件包：**一个包、两个独立 provider**，共用同一套「防限流」出站设施。
+天翼AI / TeleAI 的 magpie 插件：**一个 provider、一张卡、两条线、10 个模型**，共用同一套「防限流」出站设施。
 
-| provider | 凭据 | 上游 | 说明 |
+| 线路 | 凭据 | 上游 | 模型 |
 |---|---|---|---|
-| `teleai` | API Key（console 创建） | `https://api-maas.teleai.com.cn/v1` | 开放平台大模型（TeleChat3-438B-A24B / Xing4.0-29B-A4B），OpenAI 兼容 |
-| `teleagent-web` | 浏览器登录 / 粘贴 token | `https://agent.teleai.com.cn/superCowork/sapi/api/v1` | TeleAgent 网页登录态反代（5 个模型），两步 HMAC 签名 |
+| 开放平台 | API Key（console 创建） | `https://api-maas.teleai.com.cn/v1` | `telechat3-438b-a24b` / `xing4.0-29b-a4b` / `xing4.0-29b-intent` / `xing4.1-preview` / `xing-vl2.0`（视觉） |
+| 网页版 | 浏览器登录 / 粘贴 token | `https://agent.teleai.com.cn/superCowork/sapi/api/v1` | `chat-pro` / `chat-flagship` / `chat-flash` / `chat-lite` / `chat-nano` |
+
+**分流规则**：模型名 `chat-*` 走网页版（两步 HMAC 签名），其余走开放平台。一个 provider（`teleai`）里同时挂两套登录方式，所以 GUI 只有一张卡；网页 token 另存本机 store，宿主选中的是 Key 账号时 `chat-*` 仍能拿到 token。
 
 ```
 magpie plugin add github:cat-clash/magpie-teleai
 magpie provider on teleai
-magpie provider on teleagent-web
-magpie plugin login teleagent-web        # 浏览器登录 / 粘贴 token 二选一
+magpie plugin login teleai            # 方式一：粘贴开放平台 Key
+magpie plugin login teleai 2          # 方式二：浏览器登录（网页版）
+magpie plugin login teleai 3          # 方式三：粘贴 operationToken
 ```
 
+> v0.3.0 起合并成单 provider：早先的 `teleagent-web` provider 不再存在，模型的 provider 前缀统一为 `teleai/`。
 > 装完 provider 可能被写成 `off: true`（magpie 插件重载/进程重启都会），记得 `magpie provider on <id>`。
 > 登录态与积分存 `~/.local/share/magpie-teleai/accounts.json`，**不碰** `~/.config/magpie`。
 
-## 防限流出站闸（两个 provider 共用，全部可配）
+## 防限流出站闸（两条线共用，全部可配）
 
 请求在**发出去之前**过三道闸，撞限流之前就先避让：
 

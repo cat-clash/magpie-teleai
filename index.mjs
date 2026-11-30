@@ -568,16 +568,187 @@ function makeWebPlugin(options) {
   };
 }
 
-export const TeleAIPlugin = async (_ctx = {}, options = {}) => makeKeyPlugin(options);
-export const TeleAgentWebPlugin = async (_ctx = {}, options = {}) => makeWebPlugin(options);
+// ==============================================================================
+// 合并插件：一张卡、一个 provider、两条线、10 个模型
+// ==============================================================================
+//
+// 为什么要在插件层合并：magpie 的 GUI 一张卡 = 一个 provider，`provider set`
+// 没有任何「合卡」键（family 只影响 `magpie visible` 的折叠）。所以要让「天翼AI」
+// 只占一行，只能真的只声明一个 provider，把两套上游藏在它的 loader 里：
+//
+//   · 模型名 chat-*  → 网页版（agent.teleai.com.cn，两步 HMAC 签名，token 登录态）
+//   · 其它模型       → 开放平台（api-maas.teleai.com.cn/v1，API Key）
+//
+// 两种登录方式同挂一张卡（3 个 method），账号可以混着存；网页 token 另有本地
+// store 兜底，因此宿主选中的是 Key 账号时，chat-* 请求仍能拿到 token。
+
+const UNIFIED_NAME = "天翼AI 双区（开放平台 + 网页版）";
+
+/** 网页版模型（chat-*）走 agent.teleai.com.cn，其余走开放平台。 */
+function isWebModel(model) {
+  const id = String(model || "").trim();
+  if (!id) return false;
+  return TELEAGENT_MODEL_IDS.includes(id) || /^chat-/i.test(id);
+}
+
+function makeUnifiedPlugin(options) {
+  const opts = readOptions(options);
+  const provider = opts.providerId;
+  const keyPart = makeKeyPlugin(options);
+  const webPart = makeWebPlugin(options);
+
+  // 网页侧凭据兜底：宿主给的账号可能是 API Key，不是三段式 token
+  const storeTokenAuth = () => {
+    const store = loadStore();
+    const accounts = store.accounts && typeof store.accounts === "object" ? store.accounts : {};
+    const current = store.current && accounts[store.current] ? store.current : Object.keys(accounts)[0];
+    const account = current ? accounts[current] : undefined;
+    const token = String(account?.token || "").trim();
+    if (!token) return undefined;
+    return { key: token, accountId: account.accountId || tokenFingerprint(token), metadata: { ...account, token } };
+  };
+
+  const config = async (cfg) => {
+    if (!cfg || typeof cfg !== "object") return;
+    cfg.provider = cfg.provider && typeof cfg.provider === "object" ? cfg.provider : {};
+    const keyCfg = { provider: {} };
+    const webCfg = { provider: {} };
+    await keyPart.config(keyCfg);
+    await webPart.config(webCfg);
+    const slot = (cfg.provider[provider] = cfg.provider[provider] && typeof cfg.provider[provider] === "object" ? cfg.provider[provider] : {});
+    slot.name ??= UNIFIED_NAME;
+    slot.npm ??= SDK;
+    slot.api ??= opts.inferBase;
+    slot.models = {
+      ...(keyCfg.provider[opts.providerId]?.models || {}),
+      ...(webCfg.provider[opts.webProviderId]?.models || {}),
+      ...(slot.models || {}),
+    };
+  };
+
+  const loader = async (getAuth) => {
+    const keyLoader = await keyPart.auth.loader(getAuth);
+    const webLoader = await webPart.auth.loader(async () => {
+      let authValue;
+      try {
+        authValue = await getAuth();
+      } catch {
+        authValue = undefined;
+      }
+      const token = String(authValue?.metadata?.token || authValue?.key || "");
+      if (token.split(".").length === 3) return authValue;
+      return storeTokenAuth() || authValue;
+    });
+    return {
+      baseURL: opts.inferBase,
+      apiKey: "",
+      headers: {},
+      async fetch(input, init) {
+        const { url, method } = normalizeRequest(input, init);
+        const tail = tailOf(url);
+        if (method === "GET" && isModelsPath(tail)) {
+          return modelsResponse({ ...staticModelTable(), ...teleagentModelTable() });
+        }
+        let body = init?.body ?? "";
+        if (body instanceof Uint8Array) body = new TextDecoder().decode(body);
+        if (body && typeof body === "object") body = JSON.stringify(body);
+        return isWebModel(modelOf(body)) ? webLoader.fetch(input, init) : keyLoader.fetch(input, init);
+      },
+    };
+  };
+
+  // 两套登录方式同挂一张卡：authorize 结果统一改写成本 provider
+  const wrapMethod = (method) => ({
+    ...method,
+    authorize: async (inputs, ctx) => {
+      const result = await method.authorize(inputs, ctx);
+      return result && result.type === "success" ? { ...result, provider } : result;
+    },
+  });
+
+  const mergeUsage = (parts) => {
+    const live = parts.filter((p) => p?.usage && !p.usage.error);
+    if (!live.length) return parts.map((p) => p?.usage).find(Boolean);
+    const windows = live.flatMap(({ label, usage }) =>
+      (usage.windows || []).map((w) => ({ ...w, label: `${label} · ${w.label}` })),
+    );
+    const notes = live.flatMap(({ label, usage }) => {
+      const list = Array.isArray(usage.note) ? usage.note : usage.note ? [usage.note] : [];
+      return list.map((n) => `${label}：${n}`);
+    });
+    return { plan: "天翼AI 双区", windows, ...(notes.length ? { note: notes } : {}) };
+  };
+
+  const auth = {
+    provider,
+    maxConcurrency: Math.max(opts.maxConcurrency, opts.webMaxInFlight),
+    methods: [...keyPart.auth.methods.map(wrapMethod), ...webPart.auth.methods.map(wrapMethod)],
+    loader,
+    async refresh(authValue) {
+      const result = await webPart.auth.refresh(authValue);
+      return result && result.type === "success" ? { ...result, provider } : result;
+    },
+    async usage(getAuth) {
+      const parts = [];
+      for (const [label, part] of [
+        ["开放平台", keyPart],
+        ["网页版", webPart],
+      ]) {
+        try {
+          parts.push({ label, usage: await part.auth.usage(getAuth) });
+        } catch (e) {
+          parts.push({ label, usage: usageError(errorText(e)) });
+        }
+      }
+      return mergeUsage(parts);
+    },
+    async checkin(getAuth) {
+      return webPart.auth.checkin ? webPart.auth.checkin(getAuth) : { outcome: "ineligible", message: "当前线路不支持签到" };
+    },
+    async import(texts) {
+      return keyPart.auth.import(texts);
+    },
+    importFrom: "每行一把开放平台 API Key（网页版 token 请用「粘贴 token」登录）",
+    importFroms: { en: "One open-platform API key per line (paste a token to sign in the web side)" },
+  };
+
+  return {
+    config,
+    auth,
+    provider: {
+      id: provider,
+      async models(current) {
+        const base = current?.models && typeof current.models === "object" ? current.models : undefined;
+        return { ...staticModelTable(), ...teleagentModelTable(), ...(base || {}) };
+      },
+    },
+    diagnostics: {
+      snapshot() {
+        return {
+          provider,
+          version: VERSION,
+          merged: true,
+          modelCount: { key: Object.keys(staticModelTable()).length, web: Object.keys(teleagentModelTable()).length },
+          options: { ...opts },
+          accounts: Object.keys(loadStore().accounts || {}).length,
+        };
+      },
+    },
+  };
+}
+
+export const TeleAIPlugin = async (_ctx = {}, options = {}) => makeUnifiedPlugin(options);
 
 export const _internal = Object.freeze({
   readOptions,
   makeKeyPlugin,
   makeWebPlugin,
+  makeUnifiedPlugin,
+  isWebModel,
   VERSION,
   PROVIDER,
   WEB_PROVIDER,
+  UNIFIED_NAME,
   TELEAGENT_MODEL_IDS,
   staticModelTable,
   teleagentModelTable,
