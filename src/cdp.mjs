@@ -206,7 +206,7 @@ export function connectCdp(wsUrl, { timeoutMs = 15_000 } = {}) {
     get closed() {
       return closed;
     },
-    call(method, params = {}, { timeout = 10_000 } = {}) {
+    call(method, params = {}, { timeout = 10_000, sessionId } = {}) {
       if (closed) return Promise.reject(new Error("CDP 连接已关闭"));
       const id = nextId++;
       return new Promise((resolve, reject) => {
@@ -224,7 +224,9 @@ export function connectCdp(wsUrl, { timeoutMs = 15_000 } = {}) {
             reject(e);
           },
         });
-        socket.write(encodeFrame(JSON.stringify({ id, method, params })));
+        // flatten 会话：browser 级 ws 上按 sessionId 路由到具体 target（新版 Chrome /json/list 可能不带页面 ws）
+        const msg = sessionId ? { id, method, params, sessionId } : { id, method, params };
+        socket.write(encodeFrame(JSON.stringify(msg)));
       });
     },
     onEvent({ timeout = 10_000 } = {}) {
