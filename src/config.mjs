@@ -34,14 +34,21 @@ export const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /**
  * 静态模型表：来自官方文档与社区实测的模型 id。
  * 在线 /v1/models 能拉到就用在线表覆盖（条目字段仍以本表为兜底）。
+ *
+ * 2026-12-01 对照 console.teleai.com.cn「开通管理」文本模型页实拍（免费额度各 100M tokens）：
+ *   Xing4.1-Preview     100 RPM  输入 0.0003 元/千 tokens
+ *   Xing4.0-29B-A4B      5 QPS   输入 0.0015 元/千 tokens
+ *   Xing4.0-29B-Intent   5 QPS   输入 0.0015 元/千 tokens
+ *   TeleChat3-438B-A24B  5 QPS   输入 0.0020 元/千 tokens
  */
 export const STATIC_MODELS = {
-  "TeleChat3-438B-A24B": {
-    name: "TeleChat3 438B A24B",
+  "Xing4.1-Preview": {
+    name: "星辰 Xing4.1 Preview",
     limit: { context: 262_144, output: 32_768 },
     reasoning: true,
     tool_call: true,
     modalities: { input: ["text"], output: ["text"] },
+    cost: { input: 0.0003, output: 0.0003 },
   },
   "Xing4.0-29B-A4B": {
     name: "星辰 Xing4.0 29B A4B",
@@ -49,6 +56,23 @@ export const STATIC_MODELS = {
     reasoning: true,
     tool_call: true,
     modalities: { input: ["text"], output: ["text"] },
+    cost: { input: 0.0015, output: 0.0015 },
+  },
+  "Xing4.0-29B-Intent": {
+    name: "星辰 Xing4.0 29B Intent",
+    limit: { context: 262_144, output: 32_768 },
+    reasoning: true,
+    tool_call: true,
+    modalities: { input: ["text"], output: ["text"] },
+    cost: { input: 0.0015, output: 0.0015 },
+  },
+  "TeleChat3-438B-A24B": {
+    name: "TeleChat3 438B A24B",
+    limit: { context: 262_144, output: 32_768 },
+    reasoning: true,
+    tool_call: true,
+    modalities: { input: ["text"], output: ["text"] },
+    cost: { input: 0.002, output: 0.002 },
   },
 };
 
