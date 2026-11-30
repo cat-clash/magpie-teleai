@@ -51,7 +51,15 @@ test("config 钩子：只补缺，不重置用户改过的字段", async () => {
   assert.equal(slot.npm, "@ai-sdk/openai-compatible");
   assert.ok(slot.models["TeleChat3-438B-A24B"]);
   assert.equal(slot.models["TeleChat3-438B-A24B"].name, "自定义", "用户模型字段优先");
-  assert.ok(slot.models["Xing4.0-29B-A4B"], "默认表新增项要自动补进来");
+  assert.ok(slot.models["xing4.0-29b-a4b"], "默认表新增项要自动补进来（上游真实 id 全小写）");
+});
+
+test("模型 id 归一：console 展示名 → 上游真实小写 id", async () => {
+  const { canonicalModelId } = await import("../src/config.mjs");
+  assert.equal(canonicalModelId("TeleChat3-438B-A24B"), "telechat3-438b-a24b");
+  assert.equal(canonicalModelId("xing-vl2.0"), "xing-vl2.0", "视觉模型已在静态表");
+  assert.equal(canonicalModelId("Xing4.0-29B-A4B"), "xing4.0-29b-a4b");
+  assert.equal(canonicalModelId("不认识的模型"), "不认识的模型", "不认识的原样返回，不误伤");
 });
 
 test("config 钩子：全新 provider 时全量给齐", async () => {

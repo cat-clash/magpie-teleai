@@ -13,13 +13,14 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 GATEWAY = "http://127.0.0.1:3425/v1/chat/completions"
-MODELS = ["chat-flash", "chat-lite", "chat-nano", "chat-pro", "chat-flagship"]
+PROVIDER = sys.argv[1] if len(sys.argv) > 1 else "teleagent-web"
+MODELS = sys.argv[2].split(",") if len(sys.argv) > 2 else ["chat-flash", "chat-lite", "chat-nano", "chat-pro", "chat-flagship"]
 client = httpx.Client(timeout=180.0, trust_env=False)
 
-print(f"{'model':<16} {'状态':<6} {'耗时':>7}  {'出字':<4} 内容")
+print(f"{'model':<24} {'状态':<6} {'耗时':>7}  {'出字':<4} 内容")
 for m in MODELS:
     body = {
-        "model": f"teleagent-web/{m}",
+        "model": f"{PROVIDER}/{m}",
         "messages": [{"role": "user", "content": "回答两个字：你好"}],
         "max_tokens": 64,
         "stream": False,

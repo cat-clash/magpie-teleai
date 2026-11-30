@@ -35,6 +35,11 @@ export const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
  * 静态模型表：来自官方文档与社区实测的模型 id。
  * 在线 /v1/models 能拉到就用在线表覆盖（条目字段仍以本表为兜底）。
  *
+ * ⚠️ 键必须用**上游 /v1/models 实际返回的 id**（全小写，2026-12-01 实测）。
+ * 早先按 console 展示名写成 `TeleChat3-438B-A24B` 这种大小写，在线表覆盖后
+ * `STATIC_MODELS[id]` 一条都查不到 → limit / reasoning / 价格全丢，
+ * GUI 只剩 4 个模型且 xing-vl2.0 不见。下面同时给出 console 展示名的别名映射。
+ *
  * 2026-12-01 对照 console.teleai.com.cn「开通管理」文本模型页实拍（免费额度各 100M tokens）：
  *   Xing4.1-Preview     100 RPM  输入 0.0003 元/千 tokens
  *   Xing4.0-29B-A4B      5 QPS   输入 0.0015 元/千 tokens
@@ -42,7 +47,7 @@ export const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
  *   TeleChat3-438B-A24B  5 QPS   输入 0.0020 元/千 tokens
  */
 export const STATIC_MODELS = {
-  "Xing4.1-Preview": {
+  "xing4.1-preview": {
     name: "星辰 Xing4.1 Preview",
     limit: { context: 262_144, output: 32_768 },
     reasoning: true,
@@ -50,7 +55,7 @@ export const STATIC_MODELS = {
     modalities: { input: ["text"], output: ["text"] },
     cost: { input: 0.0003, output: 0.0003 },
   },
-  "Xing4.0-29B-A4B": {
+  "xing4.0-29b-a4b": {
     name: "星辰 Xing4.0 29B A4B",
     limit: { context: 262_144, output: 32_768 },
     reasoning: true,
@@ -58,7 +63,7 @@ export const STATIC_MODELS = {
     modalities: { input: ["text"], output: ["text"] },
     cost: { input: 0.0015, output: 0.0015 },
   },
-  "Xing4.0-29B-Intent": {
+  "xing4.0-29b-intent": {
     name: "星辰 Xing4.0 29B Intent",
     limit: { context: 262_144, output: 32_768 },
     reasoning: true,
@@ -66,7 +71,7 @@ export const STATIC_MODELS = {
     modalities: { input: ["text"], output: ["text"] },
     cost: { input: 0.0015, output: 0.0015 },
   },
-  "TeleChat3-438B-A24B": {
+  "telechat3-438b-a24b": {
     name: "TeleChat3 438B A24B",
     limit: { context: 262_144, output: 32_768 },
     reasoning: true,
@@ -74,7 +79,28 @@ export const STATIC_MODELS = {
     modalities: { input: ["text"], output: ["text"] },
     cost: { input: 0.002, output: 0.002 },
   },
+  "xing-vl2.0": {
+    name: "星辰 Xing-VL 2.0（视觉）",
+    limit: { context: 32_768, output: 8_192 },
+    reasoning: false,
+    tool_call: true,
+    modalities: { input: ["text", "image"], output: ["text"] },
+    attachment: true,
+  },
 };
+
+/** console 展示名（大小写各异）→ 上游真实 id，供 parseLiveModels / 用户手输对齐。 */
+export const MODEL_ALIASES = Object.fromEntries(
+  Object.entries(STATIC_MODELS).flatMap(([id, e]) => [
+    [id.toLowerCase(), id],
+    [String(e.name || id).toLowerCase(), id],
+  ]),
+);
+
+export function canonicalModelId(id) {
+  const s = String(id || "").trim();
+  return STATIC_MODELS[s] ? s : MODEL_ALIASES[s.toLowerCase()] || s;
+}
 
 export const DEFAULTS = {
   providerId: PROVIDER,

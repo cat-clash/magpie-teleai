@@ -19,7 +19,9 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 GATEWAY = "http://127.0.0.1:3425/v1/chat/completions"
-MODEL = "teleagent-web/chat-flash"
+PROVIDER = sys.argv[1] if len(sys.argv) > 1 else "teleagent-web"
+MODEL = sys.argv[2] if len(sys.argv) > 2 else "chat-flash"
+MODEL = f"{PROVIDER}/{MODEL}"
 client = httpx.Client(timeout=120.0, trust_env=False)
 BODY = {
     "model": MODEL,
