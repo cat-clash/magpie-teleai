@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-01
+
+- 图标：用天翼AI 官网 favicon（`https://www.teleai.com.cn/teleAI.ico`，48×48 方形标志）
+  转 PNG 后以 data URI 写进 `package.json` 的 `magpie.icon`，装完卡片直接显示官方图标。
+  素材留在 `assets/teleai-icon.png`（PNG）与 `assets/teleAI.ico`（原始 ico）。
+
 ## 0.3.0 — 2026-12-01
 
 **合并成一张卡**：一个 provider（`teleai`）= 两条线 10 个模型。
