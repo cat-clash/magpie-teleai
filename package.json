@@ -1,0 +1,57 @@
+{
+  "name": "magpie-teleai",
+  "version": "0.1.0",
+  "description": "天翼AI / TeleAI 的 magpie 插件包：开放平台 API Key（teleai）+ 网页登录态（teleagent-web），自带三道出站闸（并发/窗口/节奏）、退避重试、熔断、签名与积分面板。",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "registry-entry.json"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "encoding": "node tools/check-encoding.mjs ."
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "teleai",
+    "teleagent",
+    "tianyi",
+    "xingchen",
+    "telechat",
+    "provider"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "magpie": {
+    "name": "天翼AI TeleAI",
+    "maxConcurrency": 4,
+    "options": {
+      "rpm": "30",
+      "tpm": "60000",
+      "retryMax": "2",
+      "breakerThreshold": "5"
+    },
+    "panels": []
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cat-clash/magpie-teleai.git"
+  },
+  "author": "cat-clash",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/cat-clash/magpie-teleai/issues"
+  },
+  "homepage": "https://github.com/cat-clash/magpie-teleai#readme"
+}
