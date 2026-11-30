@@ -176,6 +176,10 @@ export function createLimiter({
     async acquire(key = GLOBAL_KEY, { estTokens = 0, signal } = {}) {
       const b = bucketOf(key);
       const token = Math.max(0, Math.trunc(Number(estTokens) || 0));
+      // 抖动每次 acquire 只掷一次：早先按「每轮循环」掷，会在占位 sleep 之后再补一觉，
+      // 实测把 250+150j 的节奏闸拖成 ~515ms/请求（基准 B 的 5157ms/10 并发）。
+      const jitterBudget = limits.jitterMs > 0 ? random() * limits.jitterMs : 0;
+      let jitterApplied = false;
       let waited = 0;
       for (let attempt = 0; attempt < 64; attempt += 1) {
         if (signal?.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
@@ -187,13 +191,20 @@ export function createLimiter({
         }
 
         const t = now();
-        const jitter = limits.jitterMs > 0 ? random() * limits.jitterMs : 0;
-        const delay = delayFor(b, t, token) + jitter;
+        const delay = delayFor(b, t, token);
         if (delay > 0) {
           totalWaits += 1;
           totalWaitMs += delay;
           waited += delay;
           await doSleep(delay);
+          continue;
+        }
+        if (!jitterApplied && jitterBudget > 0) {
+          jitterApplied = true;
+          totalWaits += 1;
+          totalWaitMs += jitterBudget;
+          waited += jitterBudget;
+          await doSleep(jitterBudget);
           continue;
         }
 
