@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2 — 2026-12-02
+
+**修「很久不出字」**：
+
+- 新增 `defaultEffort`（默认 `low`）：客户端没指定思考档时补 `reasoning_effort`，
+  两条线都生效。实测首字延迟：chat-lite 2602→1278ms、chat-flagship 从「只有 reasoning」
+  变成 1079ms 出正文、xing-vl2.0 12467→486ms。设为 `off` 可关闭。
+- 修掉负面映射：`reasoning_effort: medium` 不再被改写成 `high`（旧行为把首字延迟放大一倍）。
+- 测试 86/86（新增默认档三态用例：补 low / 客户端优先 / off 不干预）。
+
 ## 0.3.1 — 2026-12-01
 
 - 图标：用天翼AI 官网 favicon（`https://www.teleai.com.cn/teleAI.ico`，48×48 方形标志）

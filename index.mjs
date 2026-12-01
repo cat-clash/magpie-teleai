@@ -37,6 +37,7 @@ import {
 } from "./src/credentials.mjs";
 import { deriveDeviceIds } from "./src/sign.mjs";
 import {
+  applyDefaultEffort,
   prepareChatBody,
   teleagentModelTable,
   TELEAGENT_MODEL_IDS,
@@ -88,6 +89,11 @@ function readOptions(raw = {}) {
     breakerThreshold: numOption(o.breakerThreshold, DEFAULTS.breakerThreshold, [0, 100]),
     breakerCooldownMs: numOption(o.breakerCooldownMs, DEFAULTS.breakerCooldownMs, [1_000, 28_800_000]),
     liveModelList: o.liveModelList !== false,
+    defaultEffort: (() => {
+      const raw = String(o.defaultEffort ?? DEFAULTS.defaultEffort ?? "").trim().toLowerCase();
+      if (["", "off", "none", "0", "false"].includes(raw)) return "";
+      return ["low", "medium", "high"].includes(raw) ? raw : DEFAULTS.defaultEffort;
+    })(),
     modelListTtlMs: numOption(o.modelListTtlMs, DEFAULTS.modelListTtlMs, [60_000, 86_400_000]),
     keyLabel: strOption(o.keyLabel, "", 40),
     // 网页版独立闸（更保守：实测 2 并发 / 20 次每分钟是「账号存活参数」不是性能上限）
@@ -121,6 +127,23 @@ function modelOf(body) {
   } catch {
     return "";
   }
+}
+
+/**
+ * 给开放平台请求体补默认思考档（客户端没指定时）。
+ * 上游默认档会先跑长 reasoning，实测 low 能把首字从数秒压到几百毫秒。
+ */
+function withDefaultEffort(body, effort) {
+  if (!effort || typeof body !== "string" || !body.trim()) return body;
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return body;
+  }
+  if (!parsed || typeof parsed !== "object") return body;
+  const changes = applyDefaultEffort(parsed, effort);
+  return changes.length ? JSON.stringify(parsed) : body;
 }
 
 // ==============================================================================
@@ -173,6 +196,8 @@ function makeKeyPlugin(options) {
       let body = init?.body ?? undefined;
       if (body && typeof body === "object" && !(body instanceof Uint8Array) && typeof body !== "string") body = JSON.stringify(body);
       if (body instanceof Uint8Array) body = new TextDecoder().decode(body);
+      // 开放平台同样默认压一档思考：没指定 effort 时补 reasoning_effort（可配/可关）
+      body = withDefaultEffort(body, opts.defaultEffort);
 
       return forwardChat({
         url: targetOf(tail, opts.inferBase),
@@ -366,7 +391,7 @@ function makeWebPlugin(options) {
       let raw = init?.body ?? "";
       if (raw instanceof Uint8Array) raw = new TextDecoder().decode(raw);
       if (raw && typeof raw === "object") raw = JSON.stringify(raw);
-      const prepared = prepareChatBody(raw);
+      const prepared = prepareChatBody(raw, { defaultEffort: opts.defaultEffort });
       if (!prepared.ok) {
         return new Response(JSON.stringify({ error: prepared.error }), {
           status: prepared.status,

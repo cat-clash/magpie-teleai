@@ -23,6 +23,31 @@ magpie plugin login teleai 3          # 方式三：粘贴 operationToken
 
 ## 防限流出站闸（两条线共用，全部可配）
 
+### 首字延迟：默认压一档思考（`defaultEffort`）
+
+天翼这 10 个模型默认都先吐 `reasoning_content`，所以「很久不出字」多数不是插件慢，
+是**上游在思考**。实测（2026-12-02，经网关流式）加上 `reasoning_effort: low` 后：
+
+| 模型 | 默认首字 | 加 low 后 | 备注 |
+|---|---|---|---|
+| chat-lite | 2602ms | **1278ms** | |
+| chat-pro | 默认只有 reasoning | **1315ms 出正文** | 96 token 内原来无 content |
+| chat-flagship | 默认只有 reasoning | **1079ms 出正文** | |
+| xing-vl2.0（开放平台） | 12467ms（冷启动） | **486ms** | |
+
+所以插件默认给**没指定思考档**的请求补 `reasoning_effort: low`：
+
+```powershell
+# 关掉这个行为（想保持上游默认档）
+magpie plugin options <插件spec> '{"defaultEffort":"off"}'
+# 或用更深的档
+magpie plugin options <插件spec> '{"defaultEffort":"high"}'
+```
+
+客户端自己指定了 `reasoning_effort` / `thinking` / `enable_thinking` 时**一律不覆盖**。
+
+另外 `medium` 不再被改写成 `high`（旧行为，实测把首字延迟放大一倍且容易只出 reasoning）。
+
 请求在**发出去之前**过三道闸，撞限流之前就先避让：
 
 1. **并发闸** `maxInFlight`（key 2 / web 2）——单凭据同时在飞上限；

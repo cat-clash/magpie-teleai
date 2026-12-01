@@ -64,13 +64,15 @@ export function normalizeEffort(body) {
     if (["minimal", "lowest", "min"].includes(v)) {
       body[key] = typeof raw === "object" ? { ...raw, effort: "low" } : "low";
       changes.push(`${key}:${v}→low`);
-    } else if (["medium", "xhigh", "high-ish", "normal"].includes(v)) {
+    } else if (["xhigh", "high-ish", "highest", "max"].includes(v)) {
       body[key] = typeof raw === "object" ? { ...raw, effort: "high" } : "high";
       changes.push(`${key}:${v}→high`);
     } else if (["off", "none", "disabled", "false", "no", "0", "enable_thinking"].includes(v) || raw === false) {
       delete body[key];
       changes.push(`${key}:删（上游不支持关闭思考）`);
     }
+    // 注意：medium / normal 原样保留。2026-12-02 实测「medium 被改写成 high」会把
+    // 首字延迟放大（chat-flagship 1817ms 且 96 token 内无正文），是纯负面映射。
   }
   return changes;
 }
@@ -79,7 +81,7 @@ export function normalizeEffort(body) {
  * 准备请求体：模型白名单 + 思考档位削档 + messages 非空。
  * @returns {{ok:true, body:string, model:string, changes:string[]} | {ok:false, status:number, error:object}}
  */
-export function prepareChatBody(rawBody) {
+export function prepareChatBody(rawBody, { defaultEffort = "" } = {}) {
   let parsed;
   try {
     parsed = typeof rawBody === "string" ? JSON.parse(rawBody) : rawBody;
@@ -104,9 +106,28 @@ export function prepareChatBody(rawBody) {
     return { ok: false, status: 400, error: { message: "messages 不能为空", type: "invalid_request_error", code: "messages_required" } };
   }
   const changes = normalizeEffort(parsed);
+  applyDefaultEffort(parsed, defaultEffort, changes);
   parsed.model = short;
   if (parsed?.stream === undefined) parsed.stream = true;
   return { ok: true, body: JSON.stringify(parsed), model: short, changes };
+}
+
+/**
+ * 客户端没指定思考档时补一个默认档。
+ *
+ * 为什么要有：天翼 5 个模型默认都会先吐 reasoning，实测 `reasoning_effort: low`
+ * 把首字延迟砍半（chat-pro 974→665ms、chat-flagship 1817→812ms、chat-lite 1607→756ms），
+ * 而 `chat-flagship` 默认档在 96 token 内**只有 reasoning、没有正文**（用户看到的就是
+ * 「很久不出字」）。默认档可配置，空串表示不干预。
+ */
+export function applyDefaultEffort(body, effort, changes = []) {
+  const want = String(effort || "").toLowerCase();
+  if (!want) return changes;
+  const keys = ["reasoning_effort", "reasoning", "thinking", "enable_thinking"];
+  if (keys.some((k) => k in body)) return changes;
+  body.reasoning_effort = want;
+  changes.push(`reasoning_effort:补默认(${want})`);
+  return changes;
 }
 
 // ---- 错误码字典（三仓库实测一致） -------------------------------------------

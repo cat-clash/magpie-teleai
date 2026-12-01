@@ -30,14 +30,30 @@ test("messages 为空 → 400（上游会判 at least one message）", () => {
   assert.equal(r.error.code, "messages_required");
 });
 
-test("思考档位削档：medium→high、off/none→删字段，只碰思考键", () => {
+test("思考档位削档：medium 原样保留、minimal→low、off/none→删字段，只碰思考键", () => {
+  // medium→high 的旧映射已删：实测它把首字延迟放大（chat-flagship 1817ms 且 96 token 内无正文）
   const body = JSON.parse(prepareChatBody(JSON.stringify({ model: "chat-pro", messages: [{ role: "user", content: "hi" }], reasoning_effort: "medium", temperature: 0.5 })).body);
-  assert.equal(body.reasoning_effort, "high");
+  assert.equal(body.reasoning_effort, "medium", "medium 不许被改写成 high");
   assert.equal(body.temperature, 0.5, "别的字段不许动");
+
+  const low = JSON.parse(prepareChatBody(JSON.stringify({ model: "chat-pro", messages: [{ role: "user", content: "hi" }], reasoning_effort: "minimal" })).body);
+  assert.equal(low.reasoning_effort, "low");
 
   const body2 = JSON.parse(prepareChatBody(JSON.stringify({ model: "chat-pro", messages: [{ role: "user", content: "hi" }], reasoning_effort: "off", thinking: false })).body);
   assert.ok(!("reasoning_effort" in body2));
   assert.ok(!("thinking" in body2));
+});
+
+test("默认思考档：没指定时补 low，指定了不动，off 关掉该行为", () => {
+  const base = { model: "chat-pro", messages: [{ role: "user", content: "hi" }] };
+  const filled = JSON.parse(prepareChatBody(JSON.stringify(base), { defaultEffort: "low" }).body);
+  assert.equal(filled.reasoning_effort, "low");
+
+  const kept = JSON.parse(prepareChatBody(JSON.stringify({ ...base, reasoning_effort: "high" }), { defaultEffort: "low" }).body);
+  assert.equal(kept.reasoning_effort, "high", "客户端指定优先");
+
+  const off = JSON.parse(prepareChatBody(JSON.stringify(base), { defaultEffort: "" }).body);
+  assert.ok(!("reasoning_effort" in off), "defaultEffort 为空时不干预");
 });
 
 test("默认 stream=true", () => {

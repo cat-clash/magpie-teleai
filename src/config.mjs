@@ -128,6 +128,9 @@ export const DEFAULTS = {
   breakerThreshold: 5,
   breakerCooldownMs: 120_000,
   // 模型列表
+  // 客户端没指定思考档时补的默认档：off(不干预) | low | medium | high
+  // 实测 low 把首字延迟砍半，defaultEffort="" 可关掉这个行为
+  defaultEffort: "low",
   liveModelList: true,
   modelListTtlMs: 3_600_000,
   usageCacheMs: 30_000,
