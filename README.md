@@ -98,7 +98,8 @@ magpie plugin options <插件spec> '{"defaultEffort":"high"}'
 | `webRpm` / `webMaxInFlight` | 20 / 2 | teleagent-web 独立闸（更保守） |
 | `webAppVersion` | 3.0.1 | 参与签名的版本头 |
 | `relayApiKey` | "" | 中继 key（缺省按 env `TELEAGENT_API_KEY` → 桌面端 `TeleAgent.jsonc` → env `TELEAGENT_RELAY_KEY` 解析） |
-| `checkin` | false | usage 轮询时顺带自动签到（默认关，建议用 `magpie plugin checkin` 手动） |
+
+每日签到由 Magpie「设置 → 每日签到 → teleai」自动调度。统一入口会复用本地保存的 TeleAgent 网页 token，因此即使当前账号是开放平台 API Key 也能签到；没有网页 token 时返回 `ineligible`，不会把 API Key 误发给积分门户。
 
 ## 开发
 

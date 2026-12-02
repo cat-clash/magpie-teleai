@@ -14,7 +14,7 @@
 
 export const PROVIDER = "teleai";
 export const PROVIDER_NAME = "TeleAI 天翼AI 开放平台";
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.3";
 export const SDK = "@ai-sdk/openai-compatible";
 
 export const INFER_BASE = "https://api-maas.teleai.com.cn/v1";

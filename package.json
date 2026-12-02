@@ -1,6 +1,6 @@
 {
   "name": "magpie-teleai",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "天翼AI 双区：一个 provider 同时挂开放平台 API Key 与 TeleAgent 网页登录态，10 个模型按名分流；自带三道出站闸（并发/窗口/节奏）、退避重试、熔断、签名与积分面板。",
   "type": "module",
   "main": "./index.mjs",

@@ -102,7 +102,6 @@ function readOptions(raw = {}) {
     webAppVersion: strOption(o.webAppVersion, T_APP_VERSION, 20),
     relayApiKey: strOption(o.relayApiKey, "", 200),
     browserLoginTimeoutMs: numOption(o.browserLoginTimeoutMs, 180_000, [30_000, 600_000]),
-    checkin: o.checkin === true,
   };
 }
 
@@ -728,7 +727,21 @@ function makeUnifiedPlugin(options) {
       return mergeUsage(parts);
     },
     async checkin(getAuth) {
-      return webPart.auth.checkin ? webPart.auth.checkin(getAuth) : { outcome: "ineligible", message: "当前线路不支持签到" };
+      if (!webPart.auth.checkin) return { outcome: "ineligible", message: "当前线路不支持签到" };
+      return webPart.auth.checkin(async () => {
+        let authValue;
+        try {
+          authValue = await getAuth();
+        } catch {
+          authValue = undefined;
+        }
+        const token = String(authValue?.metadata?.token || authValue?.key || "");
+        if (token.split(".").length === 3) return authValue;
+        const stored = storeTokenAuth();
+        if (stored) return stored;
+        // 开放平台 Key 不是门户 JWT：没有网页登录态时明确跳过，绝不拿 Key 调签到接口。
+        return { key: "", accountId: authValue?.accountId || "", metadata: {} };
+      });
     },
     async import(texts) {
       return keyPart.auth.import(texts);
